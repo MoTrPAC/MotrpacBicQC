@@ -798,54 +798,174 @@ validate_multiple_phases <- function(phase_details,
   validate_two_phases(phase_details = phase_details, verbose = verbose)
 }
 
+# Internal: TRUE for each value that follows the official UniProt accession
+# format (https://rest.uniprot.org/help/accession_numbers), anchored so the
+# whole value must match.
+is_uniprot_accession <- function(x) {
+  grepl("^([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})$", x)
+}
+
+# Internal: GET a UniProt REST URL. If UniProt rate-limits the request
+# (HTTP 429), has a server error (HTTP 5xx) or cannot be reached, wait and
+# retry once (for a 429, wait the `Retry-After` seconds, at most 120).
+# Returns list(status, body); `status` is NA when there was no connection.
+uniprot_request <- function(url, follow_redirects = TRUE) {
+  agent <- tryCatch(paste0("MotrpacBicQC/", utils::packageVersion("MotrpacBicQC")),
+                    error = function(e) "MotrpacBicQC")
+  for (attempt in 1:2) {
+    response <- tryCatch(httr::GET(url,
+                                   httr::user_agent(agent),
+                                   httr::config(followlocation = as.integer(follow_redirects)),
+                                   httr::timeout(60)),
+                         error = function(e) NULL)
+    status <- NA_integer_
+    body <- ""
+    wait <- 5
+    if (!is.null(response)) {
+      status <- httr::status_code(response)
+      body <- httr::content(response, as = "text", encoding = "UTF-8")
+      if (length(body) != 1 || is.na(body)) body <- ""
+      retry_after <- suppressWarnings(as.numeric(httr::headers(response)[["retry-after"]]))
+      if (length(retry_after) == 1 && !is.na(retry_after)) wait <- min(retry_after, 120)
+    }
+    if (attempt == 2 || !(is.na(status) || status == 429 || status >= 500)) break
+    message("\t  UniProt did not answer (", ifelse(is.na(status), "no connection", paste("HTTP", status)),
+            "). Retrying in ", wait, " seconds")
+    Sys.sleep(wait)
+  }
+  list(status = status, body = body)
+}
+
 #' Validate UniProt IDs
 #'
-#' This function checks if a given vector of IDs are valid UniProt IDs.
-#' It removes NA values, empty strings, and white spaces before validation.
-#' Each remaining ID is then checked against the UniProt database.
-#' The function outputs a boolean value indicating whether all IDs are valid.
-#' It also prints messages for any ID that fails the validation.
+#' Checks that every ID in a vector is the accession of an active UniProtKB
+#' entry.
+#'
+#' The IDs are cleaned first: `NA`, empty and whitespace-only values are
+#' dropped, values that join several accessions with `_` (for example
+#' `P69905_P68871`) are split, and white space around each ID is removed.
+#' Each unique ID then goes through three steps:
+#'
+#' 1. **Format check (offline).** An ID that does not follow the official
+#'    UniProt accession format is reported as invalid and is never sent to
+#'    UniProt.
+#' 2. **Batch query.** The well-formed IDs are sent to the UniProt REST API,
+#'    up to 1,000 per request. UniProt returns only the active entries.
+#' 3. **Classify the rest.** Each ID that the batch query did not return is
+#'    looked up on its own and reported as either not found in UniProt, or
+#'    inactive (deleted, merged or demerged, with the accessions that replace
+#'    it). Both count as failures.
+#'
+#' If UniProt rate-limits a request (HTTP 429), has a server error (HTTP 5xx)
+#' or cannot be reached, the request is retried once (for a 429, after the
+#' number of seconds UniProt asks for). If it still fails, no more requests are
+#' sent and the IDs left unchecked are reported as "could not check", not as
+#' invalid.
 #'
 #' @param ids A character vector of potential UniProt IDs.
 #'
-#' @return A boolean value. TRUE if all non-NA, non-empty, and non-whitespace
-#'         IDs in the input vector are valid UniProt IDs; FALSE otherwise.
+#' @return `TRUE` if every ID is the accession of an active UniProt entry;
+#'   `FALSE` if any ID has an invalid format, is not found in UniProt, is
+#'   inactive, or could not be checked. A message lists the IDs in each group.
 #'
 #' @examples
-#' # VALID
-#' ids1 <- c("P12345", "Q67890", NA, "", " ")
+#' \donttest{
+#' # Active entries (insulin and hemoglobin subunit alpha): returns TRUE
+#' ids1 <- c("P01308", "P69905", NA, "", " ")
 #' if(validate_uniprot_ids_with_uniprot(ids1)) print("Valid UNIPROT IDs")
-#' ids2 <- c("P12345", "Q67890", NA, "", " ", "iamwrong")
-#' if(!validate_uniprot_ids_with_uniprot(ids1)) print("Invalid UNIPROT IDs")
+#' # "iamwrong" does not have the UniProt accession format: returns FALSE
+#' ids2 <- c("P01308", "P69905", NA, "", " ", "iamwrong")
+#' if(!validate_uniprot_ids_with_uniprot(ids2)) print("Invalid UNIPROT IDs")
+#' }
 #'
 #' @note
-#' This function requires an internet connection to access the UniProt database.
-#' It uses the 'httr' package for HTTP requests.
-#' The function can be slow for large datasets due to multiple web requests.
-#' Also, be aware of potential rate limits or access restrictions on the UniProt API.
+#' This function needs an internet connection to reach the UniProt REST API
+#' (<https://rest.uniprot.org>). It sends one request per 1,000 IDs, plus one
+#' request for each ID that is not an active entry.
 #'
 #' @export
 validate_uniprot_ids_with_uniprot <- function(ids) {
-  base_url <- "https://www.uniprot.org/uniprot/"
-  
-  # Remove NAs, empty strings, and strings with only white spaces
-  ids <- ids[!is.na(ids) & ids != "" & ids != " "]
-  
-  # Split concatenated IDs and create a unique list of IDs
-  split_ids <- unlist(strsplit(ids, "_"))
-  unique_ids <- unique(split_ids)
-  
-  # Function to check a single ID
-  check_id <- function(id) {
-    response <- httr::GET(paste0(base_url, id, ".txt"))
-    is_uniprot <- httr::status_code(response) == 200
-    if(!is_uniprot) message(paste0("\t- (-) UNIPROT ENTRY `",  id, "` NOT VALID: FAIL"))
-    return(is_uniprot)
+
+  # Clean: drop NAs, split concatenated IDs, trim white space, drop empty values
+  ids <- as.character(ids[!is.na(ids)])
+  ids <- trimws(unlist(strsplit(ids, "_")))
+  ids <- unique(ids[ids != ""])
+
+  # 1. Format check (offline)
+  malformed <- ids[!is_uniprot_accession(ids)]
+  to_check <- setdiff(ids, malformed)
+
+  active <- character(0)
+  not_found <- character(0)
+  inactive <- character(0)  # named by accession, value = reason
+  stop_status <- NULL       # set when a request fails: no more requests are sent
+
+  # 2. Batch query: UniProt returns only the active entries
+  batches <- split(to_check, ceiling(seq_along(to_check) / 1000))
+  for (batch in batches) {
+    res <- uniprot_request(paste0("https://rest.uniprot.org/uniprotkb/accessions?accessions=",
+                                  paste(batch, collapse = ","),
+                                  "&fields=accession&format=tsv"))
+    if (!isTRUE(res$status == 200)) {
+      stop_status <- res$status
+      break
+    }
+    returned <- trimws(strsplit(res$body, "\n")[[1]][-1]) # first line is the header
+    active <- c(active, intersect(batch, returned))
   }
-  
-  # Apply check_id function to all unique IDs
-  all_true <- all(sapply(unique_ids, check_id))
-  return(all_true)
+
+  # 3. Classify the IDs that the batch query did not return
+  if (is.null(stop_status)) {
+    for (id in setdiff(to_check, active)) {
+      # Merged entries answer with a redirect (HTTP 303) to the entry that
+      # replaced them: do not follow it, the inactive entry is in the body
+      res <- uniprot_request(paste0("https://rest.uniprot.org/uniprotkb/", id, ".json"),
+                             follow_redirects = FALSE)
+      if (isTRUE(res$status == 404)) {
+        not_found <- c(not_found, id)
+        next
+      }
+      entry <- tryCatch(jsonlite::fromJSON(res$body), error = function(e) NULL)
+      if (isTRUE(res$status %in% c(200, 303)) && is.list(entry)) {
+        if (identical(entry$entryType, "Inactive")) {
+          reason <- entry$inactiveReason$inactiveReasonType
+          if (is.null(reason)) reason <- "INACTIVE"
+          replaced_by <- entry$inactiveReason$mergeDemergeTo
+          if (length(replaced_by) > 0) reason <- paste0(reason, ", replaced by ", paste(replaced_by, collapse = ", "))
+          inactive[id] <- reason
+          next
+        }
+        if (isTRUE(res$status == 200)) {
+          active <- c(active, id)
+          next
+        }
+      }
+      stop_status <- res$status
+      break
+    }
+  }
+  unchecked <- setdiff(to_check, c(active, not_found, names(inactive)))
+
+  # Report
+  if (length(malformed) > 0) {
+    message("\t- (-) UNIPROT ENTRIES with an invalid accession format (n = ", length(malformed), "): FAIL")
+    message("\t\t - ", paste(malformed, collapse = "\n\t\t - "))
+  }
+  if (length(not_found) > 0) {
+    message("\t- (-) UNIPROT ENTRIES not found in UniProt (n = ", length(not_found), "): FAIL")
+    message("\t\t - ", paste(not_found, collapse = "\n\t\t - "))
+  }
+  if (length(inactive) > 0) {
+    message("\t- (-) UNIPROT ENTRIES inactive in UniProt (n = ", length(inactive), "): FAIL")
+    message("\t\t - ", paste(names(inactive), inactive, sep = ": ", collapse = "\n\t\t - "))
+  }
+  if (length(unchecked) > 0) {
+    message("\t- (-) Could not reach UniProt (", ifelse(is.na(stop_status), "no connection", paste("HTTP", stop_status)),
+            "): ", length(unchecked), " UNIPROT ENTRIES NOT CHECKED: FAIL")
+  }
+
+  return(length(malformed) == 0 && length(not_found) == 0 &&
+           length(inactive) == 0 && length(unchecked) == 0)
 }
 
 

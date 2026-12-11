@@ -38,14 +38,24 @@ test_that("NA values in critical columns are detected", {
   expect_gt(result, 0)
 })
 
-test_that("Invalid uniprot_entry values are detected", {
-  df_invalid_uniprot <- valid_df1
-  df_invalid_uniprot$uniprot_entry[1] <- "INVALID_ID"  # Introduce an invalid Uniprot ID
-  result <- check_metadata_proteins(df = df_invalid_uniprot, 
-                                    return_n_issues = TRUE, 
-                                    validate_uniprot = TRUE, 
+test_that("Invalid uniprot_entry values are detected (UniProt)", {
+  skip_if_offline(host = "rest.uniprot.org")
+  # Active UniProt entries (one row joins two accessions with `_`)
+  df_uniprot <- valid_df1
+  df_uniprot$uniprot_entry <- c("P01308", "P69905_P68871", "P02768", "P01375", "P05231",
+                                "P10145", "P01579", "P60568", "P22301", "P01308")
+  result <- check_metadata_proteins(df = df_uniprot,
+                                    return_n_issues = TRUE,
+                                    validate_uniprot = TRUE,
                                     verbose = FALSE)
-  expect_gt(result, 0)
+  expect_equal(result, 0)
+
+  df_uniprot$uniprot_entry[1] <- "INVALID_ID"  # Introduce an invalid Uniprot ID
+  result <- suppressMessages(check_metadata_proteins(df = df_uniprot,
+                                                     return_n_issues = TRUE,
+                                                     validate_uniprot = TRUE,
+                                                     verbose = FALSE))
+  expect_equal(result, 1)
 })
 
 test_that("Non-numeric values in missing_freq are detected", {
