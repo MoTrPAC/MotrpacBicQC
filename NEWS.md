@@ -1,4 +1,49 @@
 
+# MotrpacBicQC (development version)
+
+## Bug Fixes
+
+* **`validate_uniprot_ids_with_uniprot()` rewritten** (used by
+  `check_metadata_proteins()` and `validate_olink()` with
+  `validate_uniprot = TRUE`):
+  * **False failures caused by UniProt's rate limit**: the function sent one
+    request per accession, and UniProt now answers "Too Many Requests"
+    (HTTP 429) after about 100 requests. Every accession after that was
+    reported as `NOT VALID`, so a full Olink Explore HT submission got
+    thousands of false failures. The accessions are now sent to the UniProt
+    REST API in batches of 1,000 (a few seconds for an Explore HT panel)
+  * **Inactive entries passed as valid**: deleted, merged and demerged UniProt
+    entries answered with HTTP 200, so they were counted as valid. They are
+    now listed as inactive, with the accessions that replace them, and count
+    as a QC issue
+  * Accessions are checked against the official UniProt accession format
+    first. Malformed ones (for example `NT-proBNP`) are reported without
+    contacting UniProt
+  * If UniProt cannot be reached (rate limit, server error or no connection),
+    the request is retried once. If it still fails, the accessions are
+    reported as "not checked" instead of "not valid"
+  * The examples used a deleted entry and checked the wrong vector. Fixed and
+    wrapped in `\donttest{}`
+
+## Changes
+
+* Documentation is now built with roxygen2 8.1.2: `NAMESPACE` has one
+  `importFrom()` per package, and `DESCRIPTION` records the roxygen2 version
+  in `Config/roxygen2/version` instead of `RoxygenNote`. Developers need
+  roxygen2 >= 8.1.2 (`install.packages("roxygen2")`)
+* `LICENSE` is now the two-line stub that `License: MIT + file LICENSE`
+  requires (the full MIT text moved to `LICENSE.md`). This removes the
+  `R CMD check` NOTE "License stub is invalid DCF"
+
+## Tests
+
+* Offline tests (with mocked requests) for the format check, batches,
+  classification and retries, and network tests for an active, an inactive
+  and a non-existent accession. The `check_metadata_proteins()` UniProt test
+  now uses real accessions
+* The RefMet API test no longer expects `refmet_id`, which the Metabolomics
+  Workbench API stopped returning (the package does not use it)
+
 # MotrpacBicQC 2.0.0 (2026-09-23)
 
 ## Changes
