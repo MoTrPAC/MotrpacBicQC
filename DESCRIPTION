@@ -43,7 +43,6 @@ Imports:
     viridis
 NeedsCompilation: no
 VignetteBuilder: knitr
-RoxygenNote: 7.3.3
 Roxygen: list(markdown = TRUE)
 Suggests: 
     markdown,
@@ -51,3 +50,4 @@ Suggests:
     testthat,
     rmarkdown,
     rmdformats
+Config/roxygen2/version: 8.1.2
