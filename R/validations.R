@@ -416,14 +416,17 @@ check_viallabel_dmaqc <- function(vl_submitted,
 
 #' @title extract ASSAY from input folder path
 #'
-#' @description extract ASSAY from input folder path
+#' @description extract ASSAY from input folder path. The assay folder
+#' (right after the tissue folder) must be exactly one of the assay codes:
+#' for example, `STER_typo` is not recognized as `STER`.
 #' @param input_results_folder (char) input_results_folder path
 #' @return (vector) ASSAY code
 #' @export
 validate_assay <- function(input_results_folder){
-  
+
+  # The lookahead requires the folder name to end after the code
   assay <- stringr::str_extract(string = input_results_folder,
-                                pattern = "(?<=T\\d{2}[/\\\\])(IONPNEG|RPNEG|RPPOS|HILICPOS|LRPPOS|LRPNEG|3HIB|AA|AC_DUKE|ACOA|BAIBA|CER_DUKE|KA|NUC|OA|SPHM|OXYLIPNEG|ETAMIDPOS|AC_MAYO|AMINES|CER_MAYO|TCA|LAB_GLC|LAB_INS|PROT_PH|PROT_PR|PROT_AC|PROT_UB|PROT_OL|PROT_OX|LAB_CK|LAB_CRT|LAB_CONV)")
+                                pattern = "(?<=T\\d{2}[/\\\\])(IONPNEG|RPNEG|RPPOS|HILICPOS|LRPPOS|LRPNEG|3HIB|AA|AC_DUKE|ACOA|BAIBA|CER_DUKE|KA|NUC|OA|SPHM|OXYLIPNEG|ETAMIDPOS|AC_MAYO|AMINES|CER_MAYO|TCA|STER|LAB_GLC|LAB_INS|PROT_PH|PROT_PR|PROT_AC|PROT_UB|PROT_OL|PROT_OX|LAB_CK|LAB_CRT|LAB_CONV)(?=[/\\\\]|$)")
   if(is.na(assay)){
     stop("ASSAY not found in the folder structure")
   }else{
@@ -702,8 +705,8 @@ validate_processFolder <- function(input_results_folder){
 validate_tissue <- function(input_results_folder){
   tissue_code <- gsub("(.*)(T[0-9]{2,3})(.*)", "\\2", input_results_folder)
 
-  if(!tissue_code %in% bic_animal_tissue_code$bic_tissue_code){
-    stop("tissue_code: `", tissue_code, "` is not valid. Must be one of the following codes (check data object `MotrpacBicQC::bic_animal_tissue_code`):\n- ", paste(bic_animal_tissue_code$bic_tissue_code, collapse = ", "))
+  if(!tissue_code %in% MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code){
+    stop("tissue_code: `", tissue_code, "` is not valid. Must be one of the following codes (check data object `MotrpacBicQC::bic_animal_tissue_code`):\n- ", paste(MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code, collapse = ", "))
   }else{
     return(tissue_code)
   }
@@ -973,7 +976,8 @@ validate_uniprot_ids_with_uniprot <- function(ids) {
 #' Validate Dates in a Specified Column of a Data Frame
 #'
 #' This function checks for the validity of dates in a specified column of a given data frame. 
-#' Valid dates are in the format YYYY-MM-DD, with year values between 2018 and 2026, 
+#' Valid dates are in the format YYYY-MM-DD, with year values between 2018 and
+#' the current year (taken from the computer's date, so no update is needed each year),
 #' month values between 1 and 12, and day values between 1 and 31. 
 #' The function prints a list of invalid dates and a success message if all dates are valid.
 #'
@@ -1004,8 +1008,10 @@ validate_yyyymmdd_dates <- function(df, date_column, verbose = TRUE) {
     return(ic)
   }
   
-  # Extract the date column
-  date_vector <- df[[date_column]]
+  # Extract the date column as text: dates written without dashes (20260101)
+  # are read as numbers, which would make strsplit() below fail
+  date_vector <- as.character(df[[date_column]])
+  df[[date_column]] <- date_vector  # so the NA/empty check below also gets text (a Date column would fail there)
   
   # Check NA and empty values:
   icna <- validate_na_empty(df = df, col_name = date_column, verbose = verbose)
@@ -1022,20 +1028,26 @@ validate_yyyymmdd_dates <- function(df, date_column, verbose = TRUE) {
   # Check for invalid date format
   incorrect_format <- !grepl("^\\d{4}-\\d{2}-\\d{2}$", date_vector)
   
-  # Check for invalid year, month, or day
-  split_dates <- strsplit(date_vector, "-")
-  incorrect_components <- sapply(split_dates, function(date_parts) {
+  # Check for invalid year, month, or day. Years must be between 2018 and the
+  # current year: a later year must be a typo (only the year is checked, so a
+  # later date within the current year still passes). Only dates in the
+  # YYYY-MM-DD format are split: the others already fail, and parsing them
+  # (for example 2026-Jan-01) would give NA with a coercion warning
+  current_year <- as.integer(format(Sys.Date(), "%Y"))
+  split_dates <- strsplit(date_vector[!incorrect_format], "-")
+  incorrect_components <- rep(FALSE, length(date_vector))
+  incorrect_components[!incorrect_format] <- vapply(split_dates, function(date_parts) {
     year <- as.integer(date_parts[1])
     month <- as.integer(date_parts[2])
     day <- as.integer(date_parts[3])
     
-    year_out_of_range <- year < 2018 | year > 2026
+    year_out_of_range <- year < 2018 | year > current_year
     month_out_of_range <- month < 1 | month > 12
     day_out_of_range <- day < 1 | day > 31
     
     year_out_of_range | month_out_of_range | day_out_of_range
-  })
-  
+  }, logical(1))
+
   # Combine results
   incorrect_dates <- incorrect_format | incorrect_components
   

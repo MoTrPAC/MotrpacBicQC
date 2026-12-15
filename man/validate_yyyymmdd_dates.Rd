@@ -21,7 +21,8 @@ Validate Dates in a Specified Column of a Data Frame
 }
 \details{
 This function checks for the validity of dates in a specified column of a given data frame.
-Valid dates are in the format YYYY-MM-DD, with year values between 2018 and 2026,
+Valid dates are in the format YYYY-MM-DD, with year values between 2018 and
+the current year (taken from the computer's date, so no update is needed each year),
 month values between 1 and 12, and day values between 1 and 31.
 The function prints a list of invalid dates and a success message if all dates are valid.
 }

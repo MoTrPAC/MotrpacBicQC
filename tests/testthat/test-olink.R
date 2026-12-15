@@ -58,6 +58,34 @@ test_that("Invalid uniprot_entry values are detected (UniProt)", {
   expect_equal(result, 1)
 })
 
+test_that("UniProt messages in check_metadata_proteins are current and follow verbose", {
+  skip_if_not_installed("mockery")
+  # Offline: replace the UniProt check with one that reports an inactive entry
+  fake_fail <- function(ids) {
+    message("\t- (-) UNIPROT ENTRIES inactive in UniProt (n = 1): FAIL")
+    FALSE
+  }
+  mockery::stub(check_metadata_proteins, "validate_uniprot_ids_with_uniprot", fake_fail)
+  msgs <- paste(capture_messages(
+    result <- check_metadata_proteins(df = valid_df1, return_n_issues = TRUE,
+                                      validate_uniprot = TRUE, verbose = TRUE)
+  ), collapse = "")
+  expect_equal(result, 1)
+  expect_match(msgs, "some ids are not active UniProt entries, or could not be checked (details above): FAIL", fixed = TRUE)
+  expect_false(grepl("several minutes|not found in Uniprot", msgs))
+
+  # verbose = FALSE: same issue count, no messages (including the UniProt details)
+  expect_silent(result <- check_metadata_proteins(df = valid_df1, return_n_issues = TRUE,
+                                                  validate_uniprot = TRUE, verbose = FALSE))
+  expect_equal(result, 1)
+
+  mockery::stub(check_metadata_proteins, "validate_uniprot_ids_with_uniprot", function(ids) TRUE)
+  expect_message(result <- check_metadata_proteins(df = valid_df1, return_n_issues = TRUE,
+                                                   validate_uniprot = TRUE, verbose = TRUE),
+                 "all ids are active UniProt entries: OK")
+  expect_equal(result, 0)
+})
+
 test_that("Non-numeric values in missing_freq are detected", {
   df_nonnumeric <- valid_df1
   df_nonnumeric$missing_freq[1] <- "non-numeric"  # Introduce a non-numeric value
