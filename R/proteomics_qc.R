@@ -1349,7 +1349,7 @@ validate_proteomics <- function(input_results_folder,
   batchversion <- stringr::str_extract(string = input_results_folder, pattern = "BATCH.*_([0-9]+[/\\\\](RESULTS|BICRESULTS)_[0-9]+)")
 
   qc_date <- format(Sys.time(), "%Y%m%d")
-  t_name <- bic_animal_tissue_code$bic_tissue_name[which(bic_animal_tissue_code$bic_tissue_code == tissue_code)]
+  t_name <- MotrpacBicQC::bic_animal_tissue_code$bic_tissue_name[which(MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code == tissue_code)]
 
   if(return_n_issues){
     # Calculate base total issues
@@ -1414,13 +1414,14 @@ write_proteomics_releases <- function(input_results_folder,
   assay <- validate_assay(input_results_folder)
   phase <- validate_phase(input_results_folder)
   tissue_code <- validate_tissue(input_results_folder)
-  folder_tissue <- bic_animal_tissue_code$tissue_name_release[which(bic_animal_tissue_code$bic_tissue_code == tissue_code)]
+  folder_tissue <- MotrpacBicQC::bic_animal_tissue_code$tissue_name_release[which(MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code == tissue_code)]
   
   phase_metadata <- set_phase(input_results_folder = input_results_folder, 
                               dmaqc_phase2validate = FALSE, 
                               verbose = FALSE)
   phase_details <- generate_phase_details(phase_metadata)
 
+  assay_codes <- MotrpacBicQC::assay_codes
   assay_codes$cas_code <- NULL
   assay_codes <- unique(assay_codes)
   if(length(assay_codes$assay_code[which(assay_codes$submission_code == assay)]) == 1){

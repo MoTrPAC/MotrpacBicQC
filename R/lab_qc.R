@@ -4,7 +4,10 @@
 #' @description Checks whether the metadata_analyte file follows the required guidelines.
 #' @param df (data.frame) The metadata_analyte data frame to check.
 #' @param return_n_issues (logical) If `TRUE`, returns the number of issues found.
-#' @param validate_uniprot (logical) If `TRUE`, checks if all Uniprot IDs are valid by connecting to the Uniprot database. Note: This may take several minutes depending on the number of IDs.
+#' @param validate_uniprot (logical) If `TRUE`, checks that every `analyte_id`
+#'   whose `database_id` is `uniprot` is the accession of an active UniProt
+#'   entry, using [validate_uniprot_ids_with_uniprot()]. Other databases (such
+#'   as `kegg` or `refmet`) are not checked. Needs an internet connection.
 #' @param verbose (logical) If `TRUE` (default), displays messages during the checking process.
 #' @return (int) The number of issues identified if `return_n_issues` is `TRUE`.
 #' @examples
@@ -47,33 +50,24 @@ check_metadata_analyte <- function(df,
     ic <- ic + 1
   }
   
-  # Check 'uniprot_entry' column
+  # Check 'analyte_id' column
   if ("analyte_id" %in% colnames(df)) {
-    # Check for uniqueness (duplicates may be acceptable)
-    if (length(unique(df$analyte_id)) != nrow(df)) {
-      duplis_details <- df$analyte_id[duplicated(df$analyte_id)]
+    # Check for uniqueness (missing ids are reported below, not as duplicates)
+    present_ids <- df$analyte_id[!is.na(df$analyte_id) & trimws(df$analyte_id) != ""]
+    if (any(duplicated(present_ids))) {
+      duplis_details <- present_ids[duplicated(present_ids)]
       duplis <- length(unique(duplis_details))
       if (verbose) message("   - (-) `analyte_id` non-unique values detected (n duplications = ", duplis, "). FAIL")
       if (verbose) message("\t\t - ", paste(unique(duplis_details), collapse = "\n\t\t - "))
+      ic <- ic + 1
     } else {
       if (verbose) message("  + (+) `analyte_id` unique values: OK")
     }
-    # Validate Uniprot IDs if requested
-    # if (validate_uniprot) {
-    #   if (verbose) message("  + Validating `uniprot_entry` IDs with the Uniprot database. Please wait...")
-    #   all_valid <- validate_uniprot_ids_with_uniprot(ids = unique(df$uniprot_entry))
-    #   if (all_valid) {
-    #     if (verbose) message("  + (+) All `uniprot_entry` IDs are valid: OK")
-    #   } else {
-    #     if (verbose) message("  + (-) Some `uniprot_entry` IDs are invalid: FAIL")
-    #     ic <- ic + 1
-    #   }
-    # }
-    # # Check for missing values
-    # if (check_missing_values(df, "uniprot_entry")) {
-    #   if (verbose) message("   - (-) `uniprot_entry`: NA values detected: FAIL")
-    #   ic <- ic + 1
-    # }
+    # Check for missing values (read.delim() reads an empty cell as "", not NA)
+    if (any(is.na(df$analyte_id) | trimws(df$analyte_id) == "")) {
+      if (verbose) message("   - (-) `analyte_id`: missing (NA or empty) values detected: FAIL")
+      ic <- ic + 1
+    }
   } else {
     if (verbose) message("   - (-) `analyte_id` column missing: FAIL")
     ic <- ic + 1
@@ -81,15 +75,41 @@ check_metadata_analyte <- function(df,
   
   # Check 'database_id' column
   if ("database_id" %in% colnames(df)) {
-    if (check_missing_values(df, "database_id")) {
-      if (verbose) message("   - (-) `database_id`: NA values detected: FAIL")
+    if (any(is.na(df$database_id) | trimws(df$database_id) == "")) {
+      if (verbose) message("   - (-) `database_id`: missing (NA or empty) values detected: FAIL")
       ic <- ic + 1
     }else{
       if (verbose) message("  + (+) `database_id` values are valid: OK")
     }
   } else {
-    if (verbose) message("   - (-) `assay_name` column missing: FAIL")
+    if (verbose) message("   - (-) `database_id` column missing: FAIL")
     ic <- ic + 1
+  }
+
+  # Validate the `analyte_id` values that are UniProt accessions
+  if (validate_uniprot && all(c("analyte_id", "database_id") %in% colnames(df))) {
+    is_uniprot <- tolower(trimws(df$database_id)) %in% "uniprot"
+    # Missing ids are reported above: only the ids present are sent to UniProt
+    uniprot_ids <- unique(trimws(df$analyte_id[is_uniprot]))
+    uniprot_ids <- uniprot_ids[!is.na(uniprot_ids) & uniprot_ids != ""]
+    if (length(uniprot_ids) == 0) {
+      if (verbose) message("  + ( ) No `analyte_id` with `database_id` = uniprot: nothing to validate with UniProt")
+    } else {
+      if (verbose) message("  + Validating every `analyte_id` with `database_id` = uniprot with the UniProt database")
+      # validate_uniprot_ids_with_uniprot() always prints the IDs that fail:
+      # hide them when verbose = FALSE
+      if (verbose) {
+        all_valid <- validate_uniprot_ids_with_uniprot(ids = uniprot_ids)
+      } else {
+        all_valid <- suppressMessages(validate_uniprot_ids_with_uniprot(ids = uniprot_ids))
+      }
+      if (all_valid) {
+        if (verbose) message("  + (+) `analyte_id` (uniprot): all ids are active UniProt entries: OK")
+      } else {
+        if (verbose) message("   - (-) `analyte_id` (uniprot): some ids are not active UniProt entries, or could not be checked (details above): FAIL")
+        ic <- ic + 1
+      }
+    }
   }
   
   # Check 'assay_name' column
@@ -181,7 +201,7 @@ check_metadata_samples_lab <- function(df,
   # Define expected sample types
   # Check 'sample_type' column
   if ("sample_type" %in% colnames(df)) {
-    undefined_types <- setdiff(df$sample_type, valid_sample_types)
+    undefined_types <- setdiff(df$sample_type, MotrpacBicQC::valid_sample_types)
     if (length(undefined_types) > 0) {
       if (verbose) message("   - (-) Undefined `sample_type` values detected: FAIL")
       if (verbose) message("\t\t - ", paste(undefined_types, collapse = "\n\t\t - "))
@@ -703,7 +723,7 @@ validate_lab <- function(input_results_folder,
   batchversion <- stringr::str_extract(string = input_results_folder, pattern = "BATCH.*_[0-9]+[/\\\\]RESULTS_[0-9]+")
   
   qc_date <- format(Sys.time(), "%Y%m%d")
-  t_name <- bic_animal_tissue_code$bic_tissue_name[bic_animal_tissue_code$bic_tissue_code == tissue_code]
+  t_name <- MotrpacBicQC::bic_animal_tissue_code$bic_tissue_name[MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code == tissue_code]
   
   if (return_n_issues) {
     # Calculate base total issues
@@ -784,11 +804,12 @@ write_lab_releases <- function(input_results_folder,
   tissue_code <- validate_tissue(input_results_folder)
   
   # Get folder_tissue from bic_animal_tissue_code
-  folder_tissue <- bic_animal_tissue_code$tissue_name_release[
-    which(bic_animal_tissue_code$bic_tissue_code == tissue_code)
+  folder_tissue <- MotrpacBicQC::bic_animal_tissue_code$tissue_name_release[
+    which(MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code == tissue_code)
   ]
   
   # Get folder_assay from assay_codes
+  assay_codes <- MotrpacBicQC::assay_codes
   if (length(assay_codes$assay_code[assay_codes$submission_code == assay]) == 1) {
     folder_assay <- assay_codes$assay_code[assay_codes$submission_code == assay]
   } else {

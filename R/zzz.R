@@ -23,8 +23,7 @@
 utils::globalVariables(
   c("sample_order_num", 
     "total", 
-    "missing_pct",
-    "valid_sample_types")
+    "missing_pct")
   )
 
 .onLoad <- function(libname, pkgname) {

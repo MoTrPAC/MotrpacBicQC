@@ -16,9 +16,10 @@ check_metadata_proteins(
 
 \item{return_n_issues}{(logical) if \code{TRUE} returns the number of issues.}
 
-\item{validate_uniprot}{(logical) if \code{TRUE}, check if all uniprot ids are valid
-connecting to Uniprot. Note: depending on the number of ids, it might take
-several finish to complete the validation}
+\item{validate_uniprot}{(logical) if \code{TRUE}, checks that every \code{uniprot_entry}
+is the accession of an active UniProt entry, using
+\code{\link[=validate_uniprot_ids_with_uniprot]{validate_uniprot_ids_with_uniprot()}}. Needs an internet connection. A full
+Olink Explore HT panel takes a few seconds}
 
 \item{verbose}{(logical) \code{TRUE} (default) shows messages}
 }
