@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>MotrpacBicQC: Metabolomics QC • MotrpacBicQC</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
+<link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="MotrpacBicQC: Metabolomics QC">
 </head>
@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">MotrpacBicQC</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,7 +60,7 @@
 
       <h1>MotrpacBicQC: Metabolomics QC</h1>
             
-            <h4 data-toc-skip class="date">2026-09-23</h4>
+            <h4 data-toc-skip class="date">2026-12-14</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/MoTrPAC/MotrpacBicQC/blob/HEAD/vignettes/qc_metabolomics.Rmd" class="external-link"><code>vignettes/qc_metabolomics.Rmd</code></a></small>
       <div class="d-none name"><code>qc_metabolomics.Rmd</code></div>
@@ -123,7 +123,7 @@ data dictionary</div>
 to ensure that the latest version is used.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://devtools.r-lib.org/" class="external-link">devtools</a></span><span class="op">)</span></span>
-<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"MoTrPAC/MotrpacBicQC"</span>, build_vignettes <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/install-deprecated.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"MoTrPAC/MotrpacBicQC"</span>, build_vignettes <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
@@ -146,14 +146,18 @@ correctly installed and it works. For example:</p>
 <pre><code><span><span class="co">##   + (+) `metabolite_name` OK</span></span></code></pre>
 <pre><code><span><span class="co">##   + (+) `refmet_name validation`: unique values: OK</span></span></code></pre>
 <pre><code><span><span class="co">##   + (+) `refmet_name validation`: connecting to Metabolomics Workbench for validation (slow)</span></span></code></pre>
-<pre><code><span><span class="co">##    - (-) `refmet_name validation`: [`Oxoglutaric acid`] must be modified to the RefMet Standardized name: "2-Oxoglutaric acid" (Error RN2)</span></span></code></pre>
+<pre><code><span><span class="co">## Warning in open.connection(con, "rb"): URL</span></span>
+<span><span class="co">## 'https://www.metabolomicsworkbench.org/rest/refmet/match/Oxoglutaric%20acid/name/':</span></span>
+<span><span class="co">## Timeout of 60 seconds was reached</span></span></code></pre>
+<pre><code><span><span class="co">##    - (-) `refmet_name validation`: [`Oxoglutaric acid`] could not be validated (API/network error). Skipped (Error RN3)</span></span></code></pre>
+<pre><code><span><span class="co">##    - (-) `refmet_name validation`: API/network errors (unverified): 1</span></span></code></pre>
 <pre><code><span><span class="co">##    - (-) `refmet_name validation`: Total number of missed ids on MW: 1</span></span></code></pre>
 <pre><code><span><span class="co">##    - (-) `refmet_name validation`: 1 `refmet_name` not found in RefMet: FAIL</span></span></code></pre>
 <pre><code><span><span class="co">##   + (+) {rt} all numeric: OK</span></span></code></pre>
 <pre><code><span><span class="co">##   + (+) {mz} all numeric: OK</span></span></code></pre>
 <pre><code><span><span class="co">##   + (+) {`neutral_mass`} all numeric values OK</span></span></code></pre>
 <pre><code><span><span class="co">##   + (+) {formula} available: OK</span></span></code></pre>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/check_metadata_samples.html">check_metadata_samples</a></span><span class="op">(</span>df <span class="op">=</span> <span class="va">metadata_sample_named</span>, cas <span class="op">=</span> <span class="st">"umichigan"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##    - (-) `metadata_sample`: recently required COLUMN NAMES are missed: Adding with NA values: FAIL</span></span></code></pre>
 <pre><code><span><span class="co">##   + (+) All required columns present</span></span></code></pre>
@@ -166,7 +170,7 @@ correctly installed and it works. For example:</p>
 <pre><code><span><span class="co">##    - (-) `acquisition_date` has NA values: FAIL</span></span></code></pre>
 <pre><code><span><span class="co">##    - (-) NA values detected in column ` lc_column_id `: FAIL</span></span></code></pre>
 <pre><code><span><span class="co">##    - ( ) Number of unique values in column ` lc_column_id `:  1</span></span></code></pre>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/check_results.html">check_results</a></span><span class="op">(</span>r_m <span class="op">=</span> <span class="va">results_named</span>, m_s <span class="op">=</span> <span class="va">metadata_sample_named</span>, m_m <span class="op">=</span> <span class="va">metadata_metabolites_named</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   + (+) All samples from `results_metabolite` are available in `metadata_sample`</span></span></code></pre>
 <pre><code><span><span class="co">##   + (+) `metabolite_name` is identical in both [results] and `metadata_metabolites` files: OK</span></span></code></pre>
@@ -181,7 +185,7 @@ correctly installed and it works. For example:</p>
 </h3>
 <p>Run test on the full submission. For that, run the following
 command:</p>
-<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/validate_metabolomics.html">validate_metabolomics</a></span><span class="op">(</span>input_results_folder <span class="op">=</span> <span class="st">"/full/path/to/PROCESSED_YYYYMMDD"</span>, </span>
 <span>                      cas <span class="op">=</span> <span class="st">"your_site_code"</span><span class="op">)</span></span></code></pre></div>
 <p><strong>cas</strong> can be one of the followings:</p>
@@ -202,7 +206,7 @@ command:</p>
 <li>Total number of identifications (named/unnamed)</li>
 </ul>
 <p>For that, run it like this:</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/validate_metabolomics.html">validate_metabolomics</a></span><span class="op">(</span>input_results_folder <span class="op">=</span> <span class="st">"/full/path/to/PROCESSED_YYYYMMDD"</span>, </span>
 <span>                      cas <span class="op">=</span> <span class="st">"your_site_code"</span>,</span>
 <span>                      f_proof <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -218,7 +222,7 @@ doesn’t exist, it will be created.</p>
 <p>In the rare case that you need to process individual files, that also
 can be done. Cases:</p>
 <p>Check metadata metabolites:</p>
-<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Open the metadata_metabolites file(s)</span></span>
 <span></span>
 <span><span class="va">metadata_metabolites_named</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.delim</a></span><span class="op">(</span>file <span class="op">=</span> <span class="st">"/path/to/your/file"</span>, stringsAsFactors <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -227,7 +231,7 @@ can be done. Cases:</p>
 <span><span class="fu"><a href="../reference/check_metadata_metabolites.html">check_metadata_metabolites</a></span><span class="op">(</span>df <span class="op">=</span> <span class="va">metadata_metabolites_named</span>, name_id <span class="op">=</span> <span class="st">"named"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/check_metadata_metabolites.html">check_metadata_metabolites</a></span><span class="op">(</span>df <span class="op">=</span> <span class="va">metadata_metabolites_unnamed</span>, name_id <span class="op">=</span> <span class="st">"unnamed"</span><span class="op">)</span></span></code></pre></div>
 <p>Check metadata samples:</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Open your files</span></span>
 <span><span class="va">metadata_sample_named</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.delim</a></span><span class="op">(</span>file <span class="op">=</span> <span class="st">"/path/to/your/file"</span>, stringsAsFactors <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">metadata_sample_unnamed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.delim</a></span><span class="op">(</span>file <span class="op">=</span> <span class="st">"/path/to/your/file"</span>, stringsAsFactors <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -236,7 +240,7 @@ can be done. Cases:</p>
 <span><span class="fu"><a href="../reference/check_metadata_samples.html">check_metadata_samples</a></span><span class="op">(</span>df <span class="op">=</span> <span class="va">metadata_sample_unnamed</span>, cas <span class="op">=</span> <span class="st">"your_side_id"</span><span class="op">)</span></span></code></pre></div>
 <p>Check results, which needs both both metadata metabolites and
 samples</p>
-<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Open your files</span></span>
 <span><span class="va">metadata_metabolites_named</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.delim</a></span><span class="op">(</span>file <span class="op">=</span> <span class="st">"/path/to/your/file"</span>, stringsAsFactors <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">metadata_sample_named</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.delim</a></span><span class="op">(</span>file <span class="op">=</span> <span class="st">"/path/to/your/file"</span>, stringsAsFactors <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -252,7 +256,7 @@ samples</p>
 </h2>
 <p>Additional details for each function can be found by typing, for
 example:</p>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="op">?</span><span class="va">validate_metabolomics</span></span></code></pre></div>
 <p>Need extra help? Please, either contact the BIC at <a href="mailto:motrpac-helpdesk@lists.stanford.edu">motrpac-helpdesk@lists.stanford.edu</a>
 and/or <a href="https://github.com/MoTrPAC/MotrpacBicQC/issues" class="external-link">submit
@@ -269,7 +273,7 @@ an issue here</a> providing as many details as possible</p>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer>

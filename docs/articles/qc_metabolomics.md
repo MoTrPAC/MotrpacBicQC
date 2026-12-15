@@ -101,7 +101,13 @@ check_metadata_metabolites(df = metadata_metabolites_named, name_id = "named")
 
     ##   + (+) `refmet_name validation`: connecting to Metabolomics Workbench for validation (slow)
 
-    ##    - (-) `refmet_name validation`: [`Oxoglutaric acid`] must be modified to the RefMet Standardized name: "2-Oxoglutaric acid" (Error RN2)
+    ## Warning in open.connection(con, "rb"): URL
+    ## 'https://www.metabolomicsworkbench.org/rest/refmet/match/Oxoglutaric%20acid/name/':
+    ## Timeout of 60 seconds was reached
+
+    ##    - (-) `refmet_name validation`: [`Oxoglutaric acid`] could not be validated (API/network error). Skipped (Error RN3)
+
+    ##    - (-) `refmet_name validation`: API/network errors (unverified): 1
 
     ##    - (-) `refmet_name validation`: Total number of missed ids on MW: 1
 

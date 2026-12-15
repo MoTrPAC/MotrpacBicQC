@@ -26,9 +26,12 @@ check_metadata_analyte(
 
 - validate_uniprot:
 
-  (logical) If `TRUE`, checks if all Uniprot IDs are valid by connecting
-  to the Uniprot database. Note: This may take several minutes depending
-  on the number of IDs.
+  (logical) If `TRUE`, checks that every `analyte_id` whose
+  `database_id` is `uniprot` is the accession of an active UniProt
+  entry, using
+  [`validate_uniprot_ids_with_uniprot()`](https://motrpac.github.io/MotrpacBicQC/reference/validate_uniprot_ids_with_uniprot.md).
+  Other databases (such as `kegg` or `refmet`) are not checked. Needs an
+  internet connection.
 
 - verbose:
 

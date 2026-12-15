@@ -1,5 +1,5 @@
 
-# MotrpacBicQC (development version)
+# MotrpacBicQC 2.1.0 (2026-12-14)
 
 ## New Features
 
@@ -41,7 +41,6 @@
   package table. This affected every `validate_*()` and `write_*_releases()`
   function. They now use `MotrpacBicQC::`, and a new test checks every
   package function for bare dataset names (`R CMD check` does not report them)
-
 * **`validate_uniprot_ids_with_uniprot()` rewritten** (used by
   `check_metadata_proteins()` and `validate_olink()` with
   `validate_uniprot = TRUE`):
