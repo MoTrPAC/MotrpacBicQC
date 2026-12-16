@@ -1,11 +1,5 @@
 
 
-utils::globalVariables(
-  c("assay_codes",
-    "bic_animal_tissue_code",
-    "phenotypes_pass1a06_short"))
-
-
 # METABOLOMICS DATASETS: PRIMARY QC
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -212,9 +206,9 @@ check_metadata_samples <- function(df,
 
   # sample_type: st
   if("sample_type" %in% colnames(df)){
-    if(!all(df$sample_type %in% valid_sample_types)){
+    if(!all(df$sample_type %in% MotrpacBicQC::valid_sample_types)){
       if(verbose) message("   - (-) Error: undefined sample types: ", appendLF = FALSE)
-      if(verbose) message("\n\t\t - ", paste(setdiff(df$sample_type, valid_sample_types), collapse = "\n\t\t - "))
+      if(verbose) message("\n\t\t - ", paste(setdiff(df$sample_type, MotrpacBicQC::valid_sample_types), collapse = "\n\t\t - "))
       ic <- ic + 1
     }else{
       if(verbose) message("  + (+) `sample_type` seems OK")
@@ -537,6 +531,24 @@ check_manifest_rawdata <- function(input_results_folder,
   if(return_n_issues) return(ic)
 }
 
+# Internal: TRUE if the metabolomics assay is untargeted (NAMED and UNNAMED
+# files), FALSE if it is targeted (NAMED files only). It is decided by the
+# assay's `omics_code` in `assay_codes`, not by the site, because a site can
+# submit both kinds (e.g. umichigan: RPNEG is untargeted, STER is targeted).
+# `MotrpacBicQC::assay_codes` (not the bare name) so it works without
+# library(MotrpacBicQC) and never picks up an `assay_codes` object of the user
+is_untargeted_assay <- function(assay) {
+  assay_codes <- MotrpacBicQC::assay_codes
+  # unique(): some codes (PROT_PR, PROT_PH) have one row per site
+  omics_code <- unique(assay_codes$omics_code[which(assay_codes$submission_code == assay)])
+  if(length(omics_code) == 0) stop("ASSAY code ", assay, " not available in `assay_codes`")
+  if(length(omics_code) > 1) stop("ASSAY code ", assay, " has more than one omics_code in `assay_codes`")
+  if(!omics_code %in% c("metabolomics-targeted", "metabolomics-untargeted")){
+    stop("ASSAY code ", assay, " is not a metabolomics assay (omics_code: ", omics_code, ")")
+  }
+  omics_code == "metabolomics-untargeted"
+}
+
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 #' @title Validate a Metabolomics submission
 #'
@@ -639,13 +651,9 @@ validate_metabolomics <- function(input_results_folder,
                                     verbose = verbose)
   
   phase2file <- generate_phase_details(phase_metadata = dmaqc_phase2validate)
-  
-  # Is a targeted site? Unnamed compounds not checked
-  untargeted <- TRUE
 
-  if(cas %in% c("mayo", "emory", "duke")){
-    untargeted <- FALSE
-  }
+  # Is a targeted assay? Unnamed compounds not checked
+  untargeted <- is_untargeted_assay(assay)
 
   # qc metadata-metabolites----
   if(verbose) message("\n## QC `metadata_metabolites`\n")
@@ -1158,7 +1166,7 @@ validate_metabolomics <- function(input_results_folder,
   batchversion <- stringr::str_extract(string = input_results_folder, pattern = "BATCH.*_[0-9]+[/\\\\]PROCESSED_[0-9]+")
 
   qc_date <- format(Sys.time(), "%Y%m%d")
-  t_name <- bic_animal_tissue_code$bic_tissue_name[which(bic_animal_tissue_code$bic_tissue_code == tissue_code)]
+  t_name <- MotrpacBicQC::bic_animal_tissue_code$bic_tissue_name[which(MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code == tissue_code)]
 
   if(return_n_issues){
     # Calculate base total issues
@@ -1249,12 +1257,8 @@ load_metabolomics_batch <- function(input_results_folder,
   if(verbose) message("+ Site: ", cas)
   if(verbose) message("+ Folder: `",paste0(input_results_folder),"`")
 
-  # Is a targeted site? Unname compounds not checked
-  untargeted <- TRUE
-
-  if(cas %in% c("mayo", "emory", "duke")){
-    untargeted <- FALSE
-  }
+  # Is a targeted assay? Unnamed compounds not loaded
+  untargeted <- is_untargeted_assay(assay)
 
   # metadata_metabolites------
   lista <- open_file(input_results_folder = input_results_folder,
@@ -1439,7 +1443,7 @@ write_metabolomics_releases <- function(input_results_folder,
   
   tissue_code <- validate_tissue(input_results_folder)
   
-  folder_tissue <- bic_animal_tissue_code$tissue_name_release[which(bic_animal_tissue_code$bic_tissue_code == tissue_code)]
+  folder_tissue <- MotrpacBicQC::bic_animal_tissue_code$tissue_name_release[which(MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code == tissue_code)]
   
   # # or make a function:
   # get_folder_tissue <- function(tissue_code) {
@@ -1451,6 +1455,7 @@ write_metabolomics_releases <- function(input_results_folder,
   # 
   # folder_tissue2 <- get_folder_tissue(tissue_code)
   
+  assay_codes <- MotrpacBicQC::assay_codes
   if(  length(assay_codes$assay_code[which(assay_codes$submission_code == assay)]) == 1 ){
     folder_assay <- assay_codes$assay_code[which(assay_codes$submission_code == assay)]
   }else{
@@ -1477,7 +1482,10 @@ write_metabolomics_releases <- function(input_results_folder,
   # Phase folder of the release (pass1c-06 and human-main are exceptions)
   phase_folder_release <- get_phase_release_folder(phase_details)
 
-  if(cas %in% c("umichigan", "broad_met", "gtech")){
+  # Targeted or untargeted is decided by the assay, not by the site
+  untargeted <- is_untargeted_assay(assay)
+
+  if(untargeted){
     output_folder <- file.path(folder_root, folder_name, phase_folder_release, "metabolomics-untargeted", folder_tissue, folder_assay)
   }else{
     output_folder <- file.path(folder_root, folder_name, phase_folder_release, "metabolomics-targeted", folder_tissue, folder_assay)
@@ -1516,7 +1524,7 @@ write_metabolomics_releases <- function(input_results_folder,
     stop("\n\nThe experimentalDetails file is missed")
   }
 
-  if(cas %in% c("umichigan", "broad_met", "gtech")){
+  if(untargeted){
     unnamed_metadata_metabolites <- file.path(output_folder, paste0(file_name_shared,"_unnamed-metadata-metabolites_", version_file, ".txt"))
     unnamed_metadata_samples <- file.path(output_folder, paste0(file_name_shared,"_unnamed-metadata-samples_", version_file, ".txt"))
     unnamed_results <- file.path(output_folder, paste0(file_name_shared,"_unnamed-results_", version_file, ".txt"))

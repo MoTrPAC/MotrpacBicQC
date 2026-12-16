@@ -45,6 +45,94 @@ test_that("check_metadata_analyte passes with unique analyte_name", {
   expect_equal(issues, 0)
 })
 
+# Analytes as the sites submit them: KEGG, RefMet and UniProt IDs in one file
+analyte_mixed <- data.frame(
+  analyte_name = c("Glucose", "Lactate", "CK", "Insulin"),
+  analyte_id   = c("C00031", "Lactic acid", "P06732", "P01308"),
+  database_id  = c("kegg", "refmet", "uniprot", "UniProt "),
+  assay_name   = "assay1",
+  unit         = "mg/dL",
+  stringsAsFactors = FALSE
+)
+
+test_that("check_metadata_analyte validates only the uniprot analyte_id values", {
+  skip_if_not_installed("mockery")
+  checked <- NULL
+  mockery::stub(check_metadata_analyte, "validate_uniprot_ids_with_uniprot",
+                function(ids) { checked <<- ids; TRUE })
+  expect_message(n <- check_metadata_analyte(analyte_mixed, return_n_issues = TRUE,
+                                             validate_uniprot = TRUE, verbose = TRUE),
+                 "all ids are active UniProt entries: OK")
+  expect_equal(n, 0)
+  expect_identical(checked, c("P06732", "P01308"))  # database_id is matched ignoring case and spaces
+
+  # A failing UniProt check is one issue; verbose = FALSE prints nothing
+  mockery::stub(check_metadata_analyte, "validate_uniprot_ids_with_uniprot", function(ids) {
+    message("UniProt details")
+    FALSE
+  })
+  expect_silent(n <- check_metadata_analyte(analyte_mixed, return_n_issues = TRUE,
+                                            validate_uniprot = TRUE, verbose = FALSE))
+  expect_equal(n, 1)
+
+  # No uniprot rows: UniProt is not contacted
+  mockery::stub(check_metadata_analyte, "validate_uniprot_ids_with_uniprot",
+                function(ids) stop("UniProt should not be called"))
+  kegg_only <- analyte_mixed[analyte_mixed$database_id == "kegg", ]
+  expect_message(n <- check_metadata_analyte(kegg_only, return_n_issues = TRUE,
+                                             validate_uniprot = TRUE, verbose = TRUE),
+                 "nothing to validate with UniProt")
+  expect_equal(n, 0)
+
+  # validate_uniprot = FALSE (default): UniProt is not contacted
+  expect_equal(check_metadata_analyte(analyte_mixed, return_n_issues = TRUE, verbose = FALSE), 0)
+})
+
+test_that("check_metadata_analyte reports a KEGG id labelled as uniprot (offline)", {
+  # Seen in a 2022 submission: Insulin = K04526 with database_id = uniprot.
+  # The accession format check fails before any request is sent to UniProt
+  bad <- analyte_mixed[analyte_mixed$analyte_name == "Insulin", ]
+  bad$analyte_id <- "K04526"
+  msgs <- paste(capture_messages(
+    n <- check_metadata_analyte(bad, return_n_issues = TRUE, validate_uniprot = TRUE, verbose = TRUE)
+  ), collapse = "")
+  expect_equal(n, 1)
+  expect_match(msgs, "invalid accession format (n = 1)", fixed = TRUE)
+  expect_match(msgs, "`analyte_id` (uniprot): some ids are not active UniProt entries", fixed = TRUE)
+})
+
+test_that("check_metadata_analyte: missing analyte_id values and database_id column", {
+  na_id <- analyte_mixed
+  na_id$analyte_id[1] <- NA
+  expect_equal(check_metadata_analyte(na_id, return_n_issues = TRUE, verbose = FALSE), 1)
+
+  # read.delim() reads an empty cell as "", not NA: also a missing value
+  f <- tempfile(fileext = ".txt")
+  on.exit(unlink(f), add = TRUE)
+  writeLines(c("analyte_name\tanalyte_id\tdatabase_id\tassay_name\tunit",
+               "CK\t\tuniprot\ta\tu", "Glucose\tC00031\t \ta\tu"), f)
+  blanks <- read.delim(f, stringsAsFactors = FALSE)
+  msgs <- paste(capture_messages(
+    n <- check_metadata_analyte(blanks, return_n_issues = TRUE, verbose = TRUE)
+  ), collapse = "")
+  expect_equal(n, 2)
+  expect_match(msgs, "`analyte_id`: missing (NA or empty) values detected: FAIL", fixed = TRUE)
+  expect_match(msgs, "`database_id`: missing (NA or empty) values detected: FAIL", fixed = TRUE)
+
+  # The empty uniprot id is not sent to UniProt
+  skip_if_not_installed("mockery")
+  mockery::stub(check_metadata_analyte, "validate_uniprot_ids_with_uniprot",
+                function(ids) stop("UniProt should not be called"))
+  expect_message(n <- check_metadata_analyte(blanks, return_n_issues = TRUE,
+                                             validate_uniprot = TRUE, verbose = TRUE),
+                 "nothing to validate with UniProt")
+  expect_equal(n, 2)
+
+  expect_message(check_metadata_analyte(analyte_mixed[, names(analyte_mixed) != "database_id"],
+                                        return_n_issues = TRUE, verbose = TRUE),
+                 "`database_id` column missing: FAIL", fixed = TRUE)
+})
+
 # --- Tests for check_metadata_samples_lab ---
 
 test_that("check_metadata_samples_lab detects non-unique sample_id", {
@@ -70,9 +158,21 @@ test_that("check_metadata_analyte validates analyte metadata correctly", {
   invalid_df <- valid_df[, c("analyte_id", "assay_name")]
   expect_equal(check_metadata_analyte(invalid_df, return_n_issues = TRUE, verbose = FALSE), 3)
 
-  # Test with duplicate analyte_name
+  # Test with a duplicated row: analyte_name and analyte_id are both duplicated
   duplicate_df <- rbind(valid_df, valid_df[1,])
-  expect_equal(check_metadata_analyte(duplicate_df, return_n_issues = TRUE, verbose = FALSE), 1)
+  expect_equal(check_metadata_analyte(duplicate_df, return_n_issues = TRUE, verbose = FALSE), 2)
+
+  # Test with a duplicated analyte_id only
+  dup_id_df <- valid_df
+  dup_id_df$analyte_id[2] <- dup_id_df$analyte_id[1]
+  expect_message(n <- check_metadata_analyte(dup_id_df, return_n_issues = TRUE),
+                 "`analyte_id` non-unique values detected \\(n duplications = 1\\). FAIL")
+  expect_equal(n, 1)
+
+  # Two missing analyte_id values count as missing, not as duplicates
+  na_id_df <- valid_df
+  na_id_df$analyte_id[1:2] <- NA
+  expect_equal(check_metadata_analyte(na_id_df, return_n_issues = TRUE, verbose = FALSE), 1)
 
   # Test with NA values
   na_df <- valid_df

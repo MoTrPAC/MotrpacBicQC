@@ -4,9 +4,10 @@
 #' @description check whether metadata-proteins.txt file is following guidelines
 #' @param df (data.frame) metadata_proteins df
 #' @param return_n_issues (logical) if `TRUE` returns the number of issues.
-#' @param validate_uniprot (logical) if `TRUE`, check if all uniprot ids are valid
-#' connecting to Uniprot. Note: depending on the number of ids, it might take
-#' several finish to complete the validation
+#' @param validate_uniprot (logical) if `TRUE`, checks that every `uniprot_entry`
+#' is the accession of an active UniProt entry, using
+#' [validate_uniprot_ids_with_uniprot()]. Needs an internet connection. A full
+#' Olink Explore HT panel takes a few seconds
 #' @param verbose (logical) `TRUE` (default) shows messages
 #' @return (int) number of issues identified
 #' @examples {
@@ -62,12 +63,18 @@ check_metadata_proteins <- function(df,
     }
     
     if(validate_uniprot){
-      if(verbose) message("  + Validating every `uniprot_entry`. Connecting to Uniprot database (please, be patient as this step might take several minutes)")
-      all_true <- validate_uniprot_ids_with_uniprot(ids = unique(df$uniprot_entry))
+      if(verbose) message("  + Validating every `uniprot_entry` with the UniProt database")
+      # validate_uniprot_ids_with_uniprot() always prints the IDs that fail:
+      # hide them when verbose = FALSE
+      if(verbose){
+        all_true <- validate_uniprot_ids_with_uniprot(ids = unique(df$uniprot_entry))
+      }else{
+        all_true <- suppressMessages(validate_uniprot_ids_with_uniprot(ids = unique(df$uniprot_entry)))
+      }
       if(all_true){
-        if(verbose) message("  + (+) `uniprot_entry` ids found in Uniprot database: OK")
+        if(verbose) message("  + (+) `uniprot_entry`: all ids are active UniProt entries: OK")
       } else{
-        if(verbose) message("  + (-) One or many `uniprot_entry` ids not found in Uniprot database: FAIL")
+        if(verbose) message("   - (-) `uniprot_entry`: some ids are not active UniProt entries, or could not be checked (details above): FAIL")
         ic <- ic + 1
       }
     }
@@ -212,9 +219,9 @@ check_metadata_samples_olink <- function(df,
   
   # sample_type: st
   if("sample_type" %in% colnames(df)){
-    if(!all(df$sample_type %in% valid_sample_types)){
+    if(!all(df$sample_type %in% MotrpacBicQC::valid_sample_types)){
       if(verbose) message("   - (-) Error: undefined sample types: ", appendLF = FALSE)
-      if(verbose) message("\n\t\t - ", paste(setdiff(df$sample_type, valid_sample_types), collapse = "\n\t\t - "))
+      if(verbose) message("\n\t\t - ", paste(setdiff(df$sample_type, MotrpacBicQC::valid_sample_types), collapse = "\n\t\t - "))
       ic <- ic + 1
     }else{
       if(verbose) message("  + (+) `sample_type` seems OK")
@@ -825,7 +832,7 @@ validate_olink <- function(input_results_folder,
   batchversion <- stringr::str_extract(string = input_results_folder, pattern = "BATCH.*_[0-9]+[/\\\\]RESULTS_[0-9]+")
   
   qc_date <- format(Sys.time(), "%Y%m%d")
-  t_name <- bic_animal_tissue_code$bic_tissue_name[which(bic_animal_tissue_code$bic_tissue_code == tissue_code)]
+  t_name <- MotrpacBicQC::bic_animal_tissue_code$bic_tissue_name[which(MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code == tissue_code)]
   
   if(return_n_issues){
     # Calculate base total issues
@@ -902,7 +909,7 @@ write_olink_releases <- function(input_results_folder,
   
   tissue_code <- validate_tissue(input_results_folder)
   
-  folder_tissue <- bic_animal_tissue_code$tissue_name_release[which(bic_animal_tissue_code$bic_tissue_code == tissue_code)]
+  folder_tissue <- MotrpacBicQC::bic_animal_tissue_code$tissue_name_release[which(MotrpacBicQC::bic_animal_tissue_code$bic_tissue_code == tissue_code)]
   
   # # or make a function:
   # get_folder_tissue <- function(tissue_code) {
@@ -914,6 +921,7 @@ write_olink_releases <- function(input_results_folder,
   # 
   # folder_tissue2 <- get_folder_tissue(tissue_code)
   
+  assay_codes <- MotrpacBicQC::assay_codes
   if(length(assay_codes$assay_code[which(assay_codes$submission_code == assay)]) == 1 ){
     folder_assay <- assay_codes$assay_code[which(assay_codes$submission_code == assay)]
   }else{

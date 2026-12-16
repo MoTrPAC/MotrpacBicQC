@@ -31,6 +31,7 @@ metabolomics-targeted,AC_MAYO,metab-t-ac-mayo,metab-t-ac-mayo,Targeted Acylcarni
 metabolomics-targeted,AMINES,metab-t-amines,metab-t-amines,Targeted Amines,mayo,METAB,#E41A1C,Amines(T),Metabolomics,Metabolome
 metabolomics-targeted,CER_MAYO,metab-t-cer-mayo,metab-t-cer-mayo,Targeted Ceramides (Mayo),mayo,METAB,#E41A1C,Cer(T),Metabolomics,Metabolome
 metabolomics-targeted,TCA,metab-t-tca,metab-t-tca,Targeted Tricarboxylic Acid Cycle ,mayo,METAB,#E41A1C,TCA(T),Metabolomics,Metabolome
+metabolomics-targeted,STER,metab-t-ster,metab-t-ster,Targeted Steroids,umichigan,METAB,#E41A1C,Steroids(T),Metabolomics,Metabolome
 metabolomics-untargeted,HILICPOS,metab-u-hilicpos,metab-u-hilicpos,Untargeted HILIC-Positive,broad_met,METAB,#E41A1C,HILIC(U),Metabolomics,Metabolome
 metabolomics-untargeted,LRPNEG,metab-u-lrpneg,metab-u-lrpneg,Untargeted Lipidomics - Reversed-Phase Negative,gtech,METAB,#E41A1C,Lipid RPN(U),Metabolomics,Metabolome
 metabolomics-untargeted,LRPPOS,metab-u-lrppos,metab-u-lrppos,Untargeted Lipidomics - Reversed-Phase Positive,gtech,METAB,#E41A1C,Lipid RPP(U),Metabolomics,Metabolome

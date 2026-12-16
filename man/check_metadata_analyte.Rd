@@ -16,7 +16,10 @@ check_metadata_analyte(
 
 \item{return_n_issues}{(logical) If \code{TRUE}, returns the number of issues found.}
 
-\item{validate_uniprot}{(logical) If \code{TRUE}, checks if all Uniprot IDs are valid by connecting to the Uniprot database. Note: This may take several minutes depending on the number of IDs.}
+\item{validate_uniprot}{(logical) If \code{TRUE}, checks that every \code{analyte_id}
+whose \code{database_id} is \code{uniprot} is the accession of an active UniProt
+entry, using \code{\link[=validate_uniprot_ids_with_uniprot]{validate_uniprot_ids_with_uniprot()}}. Other databases (such
+as \code{kegg} or \code{refmet}) are not checked. Needs an internet connection.}
 
 \item{verbose}{(logical) If \code{TRUE} (default), displays messages during the checking process.}
 }

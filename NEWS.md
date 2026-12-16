@@ -1,4 +1,109 @@
 
+# MotrpacBicQC 2.1.0 (2026-12-14)
+
+## New Features
+
+* **New targeted metabolomics assay `STER`** (Targeted Steroids,
+  `metab-t-ster`) for the University of Michigan (`umichigan`). It is
+  submitted in its own `STER/` assay folder with NAMED files only, like the
+  other targeted assays
+
+## Bug Fixes
+
+* **Targeted vs untargeted is now decided by the assay, not by the site**:
+  `validate_metabolomics()`, `load_metabolomics_batch()` and
+  `write_metabolomics_releases()` treated every `umichigan`, `broad_met` and
+  `gtech` submission as untargeted. A targeted assay from one of these sites
+  (such as `STER`) was asked for UNNAMED files and written to the
+  `metabolomics-untargeted` release folder. They now use the assay's
+  `omics_code` in `assay_codes`. Nothing changes for the existing assays
+* **`validate_assay()` accepted folder names that only start with an assay
+  code** (for example, `RPNEG_typo` was read as `RPNEG`). The assay folder must
+  now match a code exactly. All 1,251 recognized submission folders in the
+  BIC copies give the same result as before
+* **`validate_yyyymmdd_dates()` rejected every year after 2026**, so QC would
+  have failed on any 2027 date. The upper limit is now the current year (taken
+  from the computer's date), so it no longer needs a yearly update
+* **Dates written without dashes crashed the QC run**: an `extraction_date`
+  or `acquisition_date` column such as `20260101` is read as numbers, and
+  `validate_yyyymmdd_dates()` stopped with "non-character argument". These
+  dates are now reported as invalid (expected format `YYYY-MM-DD`), in both
+  metabolomics and clinical chemistry QC. Other badly formatted dates (such
+  as `2026-Jan-01`) are still reported, but no longer also print R warnings
+  ("NAs introduced by coercion"), and a column of R `Date` values no longer
+  stops the check
+* **QC failed unless the package was attached with `library()`**: package
+  functions used the bundled tables `assay_codes`, `bic_animal_tissue_code`
+  and `valid_sample_types` by their bare names. Calling, for example,
+  `MotrpacBicQC::validate_metabolomics()` without `library(MotrpacBicQC)`
+  stopped with "object 'bic_animal_tissue_code' not found", and an object
+  with the same name in the user's workspace was used in place of the
+  package table. This affected every `validate_*()` and `write_*_releases()`
+  function. They now use `MotrpacBicQC::`, and a new test checks every
+  package function for bare dataset names (`R CMD check` does not report them)
+* **`validate_uniprot_ids_with_uniprot()` rewritten** (used by
+  `check_metadata_proteins()` and `validate_olink()` with
+  `validate_uniprot = TRUE`):
+  * **False failures caused by UniProt's rate limit**: the function sent one
+    request per accession, and UniProt now answers "Too Many Requests"
+    (HTTP 429) after about 100 requests. Every accession after that was
+    reported as `NOT VALID`, so a full Olink Explore HT submission got
+    thousands of false failures. The accessions are now sent to the UniProt
+    REST API in batches of 1,000 (a few seconds for an Explore HT panel)
+  * **Inactive entries passed as valid**: deleted, merged and demerged UniProt
+    entries answered with HTTP 200, so they were counted as valid. They are
+    now listed as inactive, with the accessions that replace them, and count
+    as a QC issue
+  * Accessions are checked against the official UniProt accession format
+    first. Malformed ones (for example `NT-proBNP`) are reported without
+    contacting UniProt
+  * If UniProt cannot be reached (rate limit, server error or no connection),
+    the request is retried once. If it still fails, the accessions are
+    reported as "not checked" instead of "not valid"
+  * The examples used a deleted entry and checked the wrong vector. Fixed and
+    wrapped in `\donttest{}`
+* **`check_metadata_proteins()` UniProt messages updated**: it no longer warns
+  that the check "might take several minutes", and the failure summary no
+  longer says every failing ID was "not found in Uniprot" (the IDs can also
+  have a bad format, be inactive, or be unchecked; the lines above the summary
+  say which). With `verbose = FALSE`, the UniProt details are no longer
+  printed. The help page for `validate_uniprot` is updated to match
+* **Clinical chemistry: `validate_uniprot = TRUE` did nothing**: the UniProt
+  check in `check_metadata_analyte()` (and so in `validate_lab()`) was
+  commented out when the `uniprot_entry` column was replaced by `analyte_id`
+  and `database_id`. It now checks the `analyte_id` values whose
+  `database_id` is `uniprot`. Other databases (`kegg`, `refmet`) are not
+  checked. All current Duke clinical chemistry submissions use only `kegg`
+  and `refmet`. An older 2022 copy listed KEGG IDs as `uniprot` (for example,
+  Insulin as `K04526`), and the check now reports them
+* `check_metadata_analyte()` now reports missing values (`NA` or empty cells)
+  in `analyte_id` and `database_id`. Before, an empty cell (read as `""`, not
+  `NA`) passed, and an empty `uniprot` ID was reported as an active UniProt
+  entry. A missing `database_id` column is no longer reported as
+  "`assay_name` column missing"
+* `check_metadata_analyte()`: a duplicated `analyte_id` now counts as a QC
+  issue. Before, the check printed "FAIL" but did not add it to the issue
+  count, so the submission could still pass
+
+## Changes
+
+* Documentation is now built with roxygen2 8.1.2: `NAMESPACE` has one
+  `importFrom()` per package, and `DESCRIPTION` records the roxygen2 version
+  in `Config/roxygen2/version` instead of `RoxygenNote`. Developers need
+  roxygen2 >= 8.1.2 (`install.packages("roxygen2")`)
+* `LICENSE` is now the two-line stub that `License: MIT + file LICENSE`
+  requires (the full MIT text moved to `LICENSE.md`). This removes the
+  `R CMD check` NOTE "License stub is invalid DCF"
+
+## Tests
+
+* Offline tests (with mocked requests) for the format check, batches,
+  classification and retries, and network tests for an active, an inactive
+  and a non-existent accession. The `check_metadata_proteins()` UniProt test
+  now uses real accessions
+* The RefMet API test no longer expects `refmet_id`, which the Metabolomics
+  Workbench API stopped returning (the package does not use it)
+
 # MotrpacBicQC 2.0.0 (2026-09-23)
 
 ## Changes

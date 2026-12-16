@@ -53,9 +53,14 @@ check_metadata_metabolites(df = metadata_metabolites_named, name_id = "named")
 #>   + (+) `metabolite_name` OK
 #>   + (+) `refmet_name validation`: unique values: OK
 #>   + (+) `refmet_name validation`: connecting to Metabolomics Workbench for validation (slow)
+#> Warning: URL 'https://www.metabolomicsworkbench.org/rest/refmet/match/Pyruvic%20acid/name/': Timeout of 60 seconds was reached
+#>    - (-) `refmet_name validation`: [`Pyruvic acid`] could not be validated (API/network error). Skipped (Error RN3)
 #>    - (-) `refmet_name validation`: [`Oxoglutaric acid`] must be modified to the RefMet Standardized name: "2-Oxoglutaric acid" (Error RN2)
-#>    - (-) `refmet_name validation`: Total number of missed ids on MW: 1
-#>    - (-) `refmet_name validation`: 1 `refmet_name` not found in RefMet: FAIL
+#> Warning: URL 'https://www.metabolomicsworkbench.org/rest/refmet/match/Glutamic%20acid/name/': Timeout of 60 seconds was reached
+#>    - (-) `refmet_name validation`: [`Glutamic acid`] could not be validated (API/network error). Skipped (Error RN3)
+#>    - (-) `refmet_name validation`: API/network errors (unverified): 2
+#>    - (-) `refmet_name validation`: Total number of missed ids on MW: 3
+#>    - (-) `refmet_name validation`: 3 `refmet_name` not found in RefMet: FAIL
 #>   + (+) {rt} all numeric: OK
 #>   + (+) {mz} all numeric: OK
 #>   + (+) {`neutral_mass`} all numeric values OK

@@ -13,5 +13,7 @@ validate_assay(input_results_folder)
 (vector) ASSAY code
 }
 \description{
-extract ASSAY from input folder path
+extract ASSAY from input folder path. The assay folder
+(right after the tissue folder) must be exactly one of the assay codes:
+for example, \code{STER_typo} is not recognized as \code{STER}.
 }

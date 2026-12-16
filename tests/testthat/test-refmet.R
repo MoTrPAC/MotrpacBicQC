@@ -35,8 +35,9 @@ test_that("Successful API call returns correctly structured list with no additio
   # Known good refmet_name that will return a successful response
   test_refmet_name <- "11-Deoxycortisol"
   
-  # Expected elements in the response
-  expected_elements <- c("refmet_name", "formula", "exactmass", "super_class", "main_class", "sub_class", "refmet_id")
+  # Expected elements in the response (the API stopped returning `refmet_id`
+  # in 2026; the package does not use it)
+  expected_elements <- c("refmet_name", "formula", "exactmass", "super_class", "main_class", "sub_class")
   
   search_api <- paste0("https://www.metabolomicsworkbench.org/rest/refmet/match/",URLencode(test_refmet_name),"/name/")
   response <- jsonlite::fromJSON(search_api)

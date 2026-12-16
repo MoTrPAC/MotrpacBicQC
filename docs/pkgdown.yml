@@ -1,5 +1,5 @@
-pandoc: '3.10'
-pkgdown: 2.2.0
+pandoc: 3.8.3
+pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   other_functions: other_functions.html
@@ -7,7 +7,7 @@ articles:
   qc_metabolomics: qc_metabolomics.html
   qc_olink: qc_olink.html
   qc_proteomics: qc_proteomics.html
-last_built: 2026-09-23T19:31Z
+last_built: 2026-12-15T02:19Z
 urls:
   reference: https://motrpac.github.io/MotrpacBicQC/reference
   article: https://motrpac.github.io/MotrpacBicQC/articles
